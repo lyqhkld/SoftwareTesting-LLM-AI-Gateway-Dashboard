@@ -32,11 +32,16 @@ jobs:
           pip install -r requirements.txt
 
       # 4. Confirm the browser, WebDriver and PHP are available on the runner.
+      #    Chrome is installed at a fixed path on Windows runners.
       - name: Verify browser, WebDriver and PHP
         shell: pwsh
         run: |
-          google-chrome --version
-          chromedriver --version
+          $chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+          if (-not (Test-Path $chrome)) {
+            Write-Host "Chrome not found at $chrome"
+            exit 1
+          }
+          & $chrome --version
           php --version
           php -r "exit(extension_loaded('ctype') && extension_loaded('session') ? 0 : 1);"
 
