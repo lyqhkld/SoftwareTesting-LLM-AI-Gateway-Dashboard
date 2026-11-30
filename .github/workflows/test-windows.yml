@@ -50,7 +50,11 @@ jobs:
       - name: Start PHP web server
         shell: pwsh
         run: |
-          Start-Process -FilePath "php" -ArgumentList "-S","127.0.0.1:8000","-t","." -RedirectStandardOutput "php-server.log" -RedirectStandardError "php-server-err.log" -NoNewWindow
+          $job = Start-Job -ScriptBlock {
+            Set-Location $using:PWD
+            php -S 127.0.0.1:8000 -t .
+          }
+          Start-Sleep -Seconds 3
           $ready = $false
           for ($i = 0; $i -lt 30; $i++) {
             try {
@@ -59,9 +63,10 @@ jobs:
             } catch { Start-Sleep -Seconds 1 }
           }
           if (-not $ready) {
-            Write-Host "Server did not start"
-            Get-Content php-server.log -ErrorAction SilentlyContinue
-            Get-Content php-server-err.log -ErrorAction SilentlyContinue
+            Write-Host "Server did not start. Job state:"
+            Get-Job | Format-List
+            Write-Host "Job output:"
+            Receive-Job $job -Keep
             exit 1
           }
           Write-Host "Server is ready"
