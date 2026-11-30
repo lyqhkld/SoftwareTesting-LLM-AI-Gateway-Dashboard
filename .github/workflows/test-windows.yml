@@ -1,0 +1,71 @@
+# Runs the Selenium functional tests for the LLM AI Gateway on GitHub's Windows runner.
+name: Selenium Tests (Windows)
+
+# Manual trigger only: start it from the Actions tab with "Run workflow".
+on:
+  workflow_dispatch:
+
+jobs:
+  selenium-tests:
+    # Windows runner, as required by the brief.
+    runs-on: windows-latest
+
+    # Stops the job automatically if it stalls (30 minutes maximum).
+    timeout-minutes: 30
+
+    steps:
+      # 1. Download the repository code onto the runner.
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # 2. Install Python and cache pip downloads between runs.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # 3. Install Selenium (and anything else) from requirements.txt.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 4. Confirm the browser, WebDriver and PHP are available on the runner.
+      - name: Verify browser, WebDriver and PHP
+        shell: pwsh
+        run: |
+          google-chrome --version
+          chromedriver --version
+          php --version
+          php -r "exit(extension_loaded('ctype') && extension_loaded('session') ? 0 : 1);"
+
+      # 5. Start PHP's built-in web server in the background (no XAMPP in CI),
+      #    then wait until model.php responds before running any tests.
+      - name: Start PHP web server
+        shell: pwsh
+        run: |
+          Start-Process -FilePath "php" -ArgumentList "-S","127.0.0.1:8000","-t","." -RedirectStandardOutput "php-server.log" -RedirectStandardError "php-server-err.log" -NoNewWindow
+          $ready = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try {
+              $r = Invoke-WebRequest -Uri "http://127.0.0.1:8000/model.php" -UseBasicParsing -ErrorAction Stop
+              if ($r.StatusCode -eq 200) { $ready = $true; break }
+            } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $ready) {
+            Write-Host "Server did not start"
+            Get-Content php-server.log -ErrorAction SilentlyContinue
+            Get-Content php-server-err.log -ErrorAction SilentlyContinue
+            exit 1
+          }
+          Write-Host "Server is ready"
+
+      # 6. Run the test script. It reads tests/test_cases.csv, drives headless Chrome,
+      #    and exits with an error code if any test case fails.
+      - name: Run Selenium tests
+        env:
+          BASE_URL: http://127.0.0.1:8000/model.php
+          HEADLESS: "1"
+          PYTHONIOENCODING: utf-8
+        run: python tests/test_cases_result.py
