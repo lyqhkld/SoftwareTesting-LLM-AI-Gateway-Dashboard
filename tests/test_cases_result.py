@@ -310,13 +310,23 @@ def main():
     try:
         for case in cases:  # (g) repeat for all cases
             t0 = time.time()
-            try:
-                actual = run_case(driver, case)
-                passed, reason = judge(case["expected"], actual)
-            except (WebDriverException, TimeoutException, RuntimeError) as err:
-                detail = str(err).splitlines()[0] if str(err) else ""
-                actual = {"note": "test could not run (" + type(err).__name__ + ": " + detail + ")"}
-                passed, reason = False, actual["note"]
+            actual = None
+            passed, reason = False, ""
+            for attempt in range(2):  # retry once on transient Chrome errors
+                try:
+                    actual = run_case(driver, case)
+                    passed, reason = judge(case["expected"], actual)
+                    break
+                except (WebDriverException, TimeoutException, RuntimeError) as err:
+                    detail = str(err).splitlines()[0] if str(err) else ""
+                    if attempt == 0 and ("does not belong to the document" in detail
+                                         or "unhandled inspector error" in detail):
+                        print(f"Transient Chrome error on TC{case['number']}, retrying...")
+                        time.sleep(1)
+                        continue
+                    actual = {"note": "test could not run (" + type(err).__name__ + ": " + detail + ")"}
+                    passed, reason = False, actual["note"]
+                    break
             seconds = time.time() - t0
 
 
