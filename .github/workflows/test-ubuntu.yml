@@ -1,0 +1,66 @@
+# Runs the Selenium functional tests for the LLM AI Gateway on GitHub's Ubuntu runner.
+name: Selenium Tests (Ubuntu)
+
+# Manual trigger only: start it from the Actions tab with "Run workflow".
+on:
+  workflow_dispatch:
+
+jobs:
+  selenium-tests:
+    # Ubuntu runner, as required by the brief.
+    runs-on: ubuntu-latest
+
+    # Stops the job automatically if it stalls (30 minutes maximum).
+    timeout-minutes: 30
+
+    steps:
+      # 1. Download the repository code onto the runner.
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      # 2. Install Python and cache pip downloads between runs.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # 3. Install Selenium (and anything else) from requirements.txt.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 4. Confirm the browser, WebDriver and PHP are available on the runner.
+      #    The Ubuntu image already includes Chrome, ChromeDriver and PHP.
+      - name: Verify browser, WebDriver and PHP
+        run: |
+          google-chrome --version
+          chromedriver --version || echo "ChromeDriver not on PATH; Selenium Manager will find one"
+          php --version
+          php -r 'exit(extension_loaded("ctype") && extension_loaded("session") ? 0 : 1);'
+
+      # 5. Start PHP's built-in web server in the background (no XAMPP in CI),
+      #    then wait until model.php responds before running any tests.
+      - name: Start PHP web server
+        run: |
+          nohup php -S 127.0.0.1:8000 -t . > php-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:8000/model.php > /dev/null; then
+              echo "Server is ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server did not start"
+          cat php-server.log
+          exit 1
+
+      # 6. Run the test script. It reads tests/test_cases.csv, drives headless Chrome,
+      #    and exits with an error code if any test case fails.
+      - name: Run Selenium tests
+        env:
+          BASE_URL: http://127.0.0.1:8000/model.php
+          HEADLESS: "1"
+          PYTHONIOENCODING: utf-8
+        run: python tests/test_cases_result.py
