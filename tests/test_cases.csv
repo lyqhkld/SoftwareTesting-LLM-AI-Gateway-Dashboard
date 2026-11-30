@@ -1,0 +1,11 @@
+﻿ID,Strategy,GPT-6 Astra,GPT 6.1 Sol,Claude Opus 5.5,Claude Sonnet 5.5,DeepSeek-V4-Pro,Grok 4.7,Kimi K3.1 Pro,Gemini 4 Neon,Batch,Expected_Subtotal,Expected_SST,Expected_Total
+TC1,Single-model billing without discount,0,0,2,0,0,0,0,0,0,60.00,3.60,63.60
+TC2,Multiple-model billing without discount,0,1,0,2,0,1,0,0,0,118.00,7.08,125.08
+TC3,Single-model billing with Batch API discount,0,0,0,0,2,0,0,0,1,18.00,1.08,19.08
+TC4,Multiple-model billing with Batch API discount,0,0,2,0,0,0,1,2,1,65.50,3.93,69.43
+TC5,All-model billing without discount,1,1,1,1,1,1,1,1,0,193.00,11.58,204.58
+TC6,All-model billing with Batch API discount,1,1,1,1,1,1,1,1,1,96.50,5.79,102.29
+TC7,Large-quantity multiple-model billing without discount,100,0,0,0,200,0,0,150,0,9800.00,588.00,10388.00
+TC8,Large-quantity single-model billing without discount,0,0,0,0,0,300,0,0,0,6600.00,396.00,6996.00
+TC9,Large-quantity multiple-model billing with Batch API discount,0,200,100,0,0,0,150,0,1,5025.00,301.50,5326.50
+TC10,Large-quantity single-model billing with Batch API discount,0,0,0,300,0,0,0,0,1,5400.00,324.00,5724.00
