@@ -52,6 +52,7 @@ jobs:
         env:
           HEADLESS: "1"
           PYTHONIOENCODING: utf-8
+          REPORT_DIR: reports
         run: |
           $php = Start-Process -FilePath "php" `
             -ArgumentList "-S","127.0.0.1:8000","-t","." `
@@ -77,3 +78,12 @@ jobs:
               Stop-Process -Id $php.Id -Force
             }
           }
+
+      # 6. Upload the generated HTML test report as a workflow artifact,
+      #    even if some test cases fail.
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-report-windows
+          path: reports/test_report.html

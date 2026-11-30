@@ -63,4 +63,14 @@ jobs:
           BASE_URL: http://127.0.0.1:8000/model.php
           HEADLESS: "1"
           PYTHONIOENCODING: utf-8
+          REPORT_DIR: reports
         run: python tests/test_cases_result.py
+
+      # 7. Upload the generated HTML test report as a workflow artifact,
+      #    even if some test cases fail.
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-report-ubuntu
+          path: reports/test_report.html

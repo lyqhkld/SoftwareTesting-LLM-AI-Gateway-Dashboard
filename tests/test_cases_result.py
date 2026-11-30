@@ -29,6 +29,7 @@ SHOT_PREFIX = "tests/screenshots"  # only used for the text printed in the conso
 BASE_URL = os.getenv("BASE_URL", "http://localhost/swt/project/model.php")
 HEADLESS = os.getenv("HEADLESS", "0") == "1"
 PAUSE = os.getenv("PAUSE", "0") == "1"
+REPORT_DIR = os.getenv("REPORT_DIR", "")
 NUM_MODELS = 8
 LINE = "-" * 75
 
@@ -218,6 +219,73 @@ def show(case, passed, actual, reason, seconds):
     print("")
 
 
+# (g) generate HTML report
+def write_report(results, report_dir):
+    """Write an HTML test report if REPORT_DIR is set."""
+    report_path = Path(report_dir) / "test_report.html"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    passed_count = sum(1 for r in results if r["passed"])
+    failed_count = len(results) - passed_count
+    total_time = sum(r["seconds"] for r in results)
+
+    rows = ""
+    for r in results:
+        status = "Passed" if r["passed"] else "Failed"
+        colour = "#2e7d32" if r["passed"] else "#c62828"
+        reason = r["reason"] if not r["passed"] else ""
+        actual_total = r["actual_total"].replace("RM", "") if r["actual_total"] != "N/A" else "N/A"
+        rows += (
+            "<tr>"
+            f"<td>TC{r['number']}</td>"
+            f"<td>{r['strategy']}</td>"
+            f"<td>{'Enabled' if r['batch'] else 'Disabled'}</td>"
+            f"<td>RM{actual_total}</td>"
+            f"<td style='color:{colour};font-weight:bold'>{status}</td>"
+            f"<td>{r['seconds']:.3f}</td>"
+            f"<td>{reason}</td>"
+            "</tr>"
+        )
+
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Selenium Test Report</title>
+<style>
+body {{ font-family: Arial, sans-serif; margin: 40px; }}
+h1 {{ color: #333; }}
+.summary {{ background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }}
+table {{ border-collapse: collapse; width: 100%; }}
+th, td {{ border: 1px solid #ccc; padding: 8px; text-align: left; }}
+th {{ background: #f5f5f5; }}
+.passed {{ color: #2e7d32; font-weight: bold; }}
+.failed {{ color: #c62828; font-weight: bold; }}
+</style>
+</head>
+<body>
+<h1>Selenium Test Report - LLM AI Gateway Dashboard</h1>
+<div class="summary">
+<p><b>Total Tests:</b> {len(results)} | <b>Passed:</b> {passed_count} | <b>Failed:</b> {failed_count} | <b>Total Execution Time:</b> {total_time:.3f} seconds</p>
+</div>
+<table>
+<tr>
+<th>Test Case</th>
+<th>Strategy</th>
+<th>Batch API</th>
+<th>Actual Total</th>
+<th>Status</th>
+<th>Duration (s)</th>
+<th>Failure Reason</th>
+</tr>
+{rows}
+</table>
+</body>
+</html>"""
+    report_path.write_text(html, encoding="utf-8")
+    print(f"Report written to: {report_path}")
+
+
 # main
 def main():
     try:
@@ -238,6 +306,7 @@ def main():
 
     passed_count = 0
     started = time.time()
+    results = []
     try:
         for case in cases:  # (g) repeat for all cases
             t0 = time.time()
@@ -248,12 +317,19 @@ def main():
                 detail = str(err).splitlines()[0] if str(err) else ""
                 actual = {"note": "test could not run (" + type(err).__name__ + ": " + detail + ")"}
                 passed, reason = False, actual["note"]
-                import traceback
-                traceback.print_exc()
             seconds = time.time() - t0
 
 
             show(case, passed, actual, reason, seconds)
+            results.append({
+                "number": case["number"],
+                "strategy": case["strategy"],
+                "batch": case["batch"],
+                "passed": passed,
+                "reason": reason,
+                "seconds": seconds,
+                "actual_total": actual.get("total", "N/A"),
+            })
             if passed:
                 passed_count += 1
             if PAUSE:
@@ -261,6 +337,9 @@ def main():
     finally:
         driver.quit()
 
+
+    if REPORT_DIR:
+        write_report(results, REPORT_DIR)
 
     failed_count = len(cases) - passed_count
     print("Summary: " + str(passed_count) + "/" + str(len(cases)) + " passed, " +
