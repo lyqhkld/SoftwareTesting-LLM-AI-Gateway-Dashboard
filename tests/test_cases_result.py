@@ -245,8 +245,11 @@ def main():
                 actual = run_case(driver, case)
                 passed, reason = judge(case["expected"], actual)
             except (WebDriverException, TimeoutException, RuntimeError) as err:
-                actual = {"note": "test could not run (" + type(err).__name__ + ")"}
+                detail = str(err).splitlines()[0] if str(err) else ""
+                actual = {"note": "test could not run (" + type(err).__name__ + ": " + detail + ")"}
                 passed, reason = False, actual["note"]
+                import traceback
+                traceback.print_exc()
             seconds = time.time() - t0
 
 
