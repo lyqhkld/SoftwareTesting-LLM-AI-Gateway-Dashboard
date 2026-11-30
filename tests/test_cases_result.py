@@ -6,12 +6,18 @@ import time
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+
 from selenium import webdriver
-from selenium.common.exceptions import TimeoutException, WebDriverException
+from selenium.common.exceptions import (
+    StaleElementReferenceException,
+    TimeoutException,
+    WebDriverException,
+)
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
+
 
 # settings
 ROOT = Path(__file__).resolve().parent
@@ -19,11 +25,13 @@ CSV_FILE = ROOT / "test_cases.csv"
 SHOT_DIR = ROOT / "screenshots"
 SHOT_PREFIX = "tests/screenshots"  # only used for the text printed in the console
 
+
 BASE_URL = os.getenv("BASE_URL", "http://localhost/swt/project/model.php")
 HEADLESS = os.getenv("HEADLESS", "0") == "1"
 PAUSE = os.getenv("PAUSE", "0") == "1"
 NUM_MODELS = 8
 LINE = "-" * 75
+
 
 # (a) read CSV
 def load_cases(path):
@@ -31,8 +39,10 @@ def load_cases(path):
     if not path.exists():
         sys.exit("ERROR: test case file not found: " + str(path))
 
+
     with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.reader(f))
+
 
     header = [h.strip() for h in rows[0]]
     needed = ["ID", "Strategy", "Batch",
@@ -41,10 +51,12 @@ def load_cases(path):
     if missing:
         sys.exit("ERROR: CSV is missing column(s): " + ", ".join(missing))
 
+
     col = {name: header.index(name) for name in needed}
     first_qty = col["Batch"] - NUM_MODELS
     if first_qty < 0:
         sys.exit("ERROR: expected " + str(NUM_MODELS) + " quantity columns before 'Batch'")
+
 
     cases = []
     for r in rows[1:]:
@@ -64,6 +76,7 @@ def load_cases(path):
         })
     return cases
 
+
 # helpers
 def to_decimal(text):
     """'RM1,234.50' -> Decimal('1234.50'); returns None if it is not a number."""
@@ -71,6 +84,7 @@ def to_decimal(text):
         return Decimal(text.replace("RM", "").replace(",", "").strip())
     except InvalidOperation:
         return None
+
 
 def make_driver():
     opts = Options()
@@ -80,6 +94,7 @@ def make_driver():
         opts.add_argument("--no-sandbox")
         opts.add_argument("--disable-dev-shm-usage")
     return webdriver.Chrome(options=opts)
+
 
 def save_cart_shot(driver, case):
     """Save a full-page screenshot (header to footer) of the cart page."""
@@ -96,11 +111,13 @@ def save_cart_shot(driver, case):
         })
         path.write_bytes(base64.b64decode(data["data"]))
     except (WebDriverException, KeyError):
-        driver.save_screenshot(str(path)) # fallback: visible area only
+        driver.save_screenshot(str(path))  # fallback: visible area only
+
 
 # (c) to (d) run one case
 def run_case(driver, case):
     wait = WebDriverWait(driver, 10)
+
 
     # Start every case with a fresh session so the cart is empty
     driver.get(BASE_URL)
@@ -108,28 +125,44 @@ def run_case(driver, case):
     driver.get(BASE_URL)  # (c) open the web app
     wait.until(EC.element_to_be_clickable((By.ID, "calc-btn")))
 
+
     for n, qty in enumerate(case["qty"], start=1):  # (d) feed the test case
         field = driver.find_element(By.ID, "qty-" + str(n))
         field.clear()
         field.send_keys(qty)
 
-    toggle = driver.find_element(By.ID, "batch-toggle")
-    if toggle.is_selected() != case["batch"]:
-        driver.find_element(By.CSS_SELECTOR, "label.switch").click()
-    if toggle.is_selected() != case["batch"]:
-        raise RuntimeError("could not set the Batch API toggle")
+
+    def set_batch(d):
+        toggle = d.find_element(By.ID, "batch-toggle")
+        if toggle.is_selected() != case["batch"]:
+            d.find_element(By.CSS_SELECTOR, "label.switch").click()
+        return toggle.is_selected() == case["batch"]
+
+    wait.until(set_batch)
+
 
     driver.find_element(By.ID, "calc-btn").click()  # click Calculate Usage
 
-    # Wait for either the cart page or an error message on the model page
-    wait.until(lambda d: "cart.php" in d.current_url
-               or d.find_element(By.ID, "error-msg").text.strip())
+
+    # Wait for either the cart page or an error message, tolerating the
+    # page change that makes old element references stale.
+    def cart_or_error(d):
+        try:
+            if "cart.php" in d.current_url:
+                return True
+            return d.find_element(By.ID, "error-msg").text.strip() != ""
+        except StaleElementReferenceException:
+            return False
+
+    wait.until(cart_or_error)
+
 
     if "cart.php" not in driver.current_url:
         error_text = driver.find_element(By.ID, "error-msg").text.strip()
         return {"note": "validation error: " + error_text}
     if driver.find_elements(By.ID, "empty-msg"):
         return {"note": "cart is empty"}
+
 
     actual = {
         "subtotal": driver.find_element(By.ID, "subtotal").text,
@@ -140,6 +173,7 @@ def run_case(driver, case):
     actual["screenshot"] = True
     return actual
 
+
 # (e) compare
 def judge(expected, actual):
     """Return (passed, reason). Subtotal, SST and total must all match."""
@@ -149,8 +183,9 @@ def judge(expected, actual):
     for key in ["subtotal", "sst", "total"]:
         if to_decimal(actual[key]) != to_decimal(expected[key]):
             wrong.append(key + " expected RM" + expected[key] +
-                         ", got " + actual[key].replace("RM", ""))
+                        ", got " + actual[key].replace("RM", ""))
     return len(wrong) == 0, "; ".join(wrong)
+
 
 # (f) print the result
 def show(case, passed, actual, reason, seconds):
@@ -158,6 +193,7 @@ def show(case, passed, actual, reason, seconds):
         actual_total = "RM" + actual["total"].replace("RM", "")
     else:
         actual_total = "N/A"
+
 
     print(LINE)
     print("Test Case " + case["number"] + ": " + case["strategy"])
@@ -181,6 +217,7 @@ def show(case, passed, actual, reason, seconds):
     print(LINE)
     print("")
 
+
 # main
 def main():
     try:
@@ -188,13 +225,16 @@ def main():
     except (AttributeError, ValueError):
         pass
 
+
     cases = load_cases(CSV_FILE)
     SHOT_DIR.mkdir(exist_ok=True)
+
 
     try:
         driver = make_driver()  # (b) launch browser
     except WebDriverException as err:
         sys.exit("ERROR: could not start Chrome: " + str(err.msg))
+
 
     passed_count = 0
     started = time.time()
@@ -209,6 +249,7 @@ def main():
                 passed, reason = False, actual["note"]
             seconds = time.time() - t0
 
+
             show(case, passed, actual, reason, seconds)
             if passed:
                 passed_count += 1
@@ -217,11 +258,13 @@ def main():
     finally:
         driver.quit()
 
+
     failed_count = len(cases) - passed_count
     print("Summary: " + str(passed_count) + "/" + str(len(cases)) + " passed, " +
           str(failed_count) + " failed (%.3f seconds in total)" % (time.time() - started))
     if failed_count > 0:
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
