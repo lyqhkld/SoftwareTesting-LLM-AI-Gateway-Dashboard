@@ -7,7 +7,7 @@ A PHP web application for choosing LLM plans, with Selenium functional tests tha
 
 ## About
 
-This project tests the LLM AI Gateway Dashboard web application. The test script reads test cases from `tests/test_cases.csv`, drives the site in Chrome using Selenium, and reports whether each case passed or failed.
+This project tests the LLM AI Gateway Dashboard web application. The test script reads test cases from `tests/test_cases.csv`, drives the site in Chrome using Selenium, and reports whether each case passed or failed. An HTML test report is automatically generated after each run and uploaded as a workflow artifact.
 
 ## Requirements
 
@@ -54,6 +54,14 @@ This project tests the LLM AI Gateway Dashboard web application. The test script
    $env:HEADLESS="1"
    ```
 
+6. To generate an HTML test report, set:
+
+   ```powershell
+   $env:REPORT_DIR="reports"
+   ```
+
+   The report will be saved to `reports/test_report.html`.
+
 ## Run the tests on GitHub Actions
 
 The tests run manually from the Actions tab:
@@ -61,7 +69,9 @@ The tests run manually from the Actions tab:
 - **Ubuntu:** `.github/workflows/test-ubuntu.yml`
 - **Windows:** `.github/workflows/test-windows.yml`
 
-Each workflow checks out the code, sets up Python, installs dependencies, verifies the browser, driver and PHP, starts a PHP web server, and runs the Selenium test script. The workflows use a 30-minute timeout and are triggered with `workflow_dispatch`. [140]
+Each workflow checks out the code, sets up Python, installs dependencies, verifies the browser, driver and PHP, starts a PHP web server, and runs the Selenium test script. The workflows use a 30-minute timeout and are triggered with `workflow_dispatch`.
+
+After each run, an HTML test report is generated and uploaded as a workflow artifact (`selenium-test-report-ubuntu` or `selenium-test-report-windows`), which can be downloaded from the workflow run page.
 
 ## Project structure
 
@@ -82,6 +92,6 @@ README.md
 
 ## Notes
 
-- The test script reads `BASE_URL` and `HEADLESS` from environment variables.
+- The test script reads `BASE_URL`, `HEADLESS`, and `REPORT_DIR` from environment variables.
 - Test screenshots are saved to `tests/screenshots/` and are ignored by Git.
-- The Windows badge shows no status until `test-windows.yml` is added and has run once.
+- The generated HTML test report is saved to `reports/test_report.html` and is also ignored by Git (it is a build artifact, not source code).

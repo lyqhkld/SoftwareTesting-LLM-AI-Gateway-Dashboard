@@ -6,7 +6,6 @@ import time
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-
 from selenium import webdriver
 from selenium.common.exceptions import (
     StaleElementReferenceException,
@@ -18,13 +17,11 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-
 # settings
 ROOT = Path(__file__).resolve().parent
 CSV_FILE = ROOT / "test_cases.csv"
 SHOT_DIR = ROOT / "screenshots"
 SHOT_PREFIX = "tests/screenshots"  # only used for the text printed in the console
-
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost/swt/project/model.php")
 HEADLESS = os.getenv("HEADLESS", "0") == "1"
@@ -33,17 +30,14 @@ REPORT_DIR = os.getenv("REPORT_DIR", "")
 NUM_MODELS = 8
 LINE = "-" * 75
 
-
 # (a) read CSV
 def load_cases(path):
     """Read the CSV. The 8 columns just before 'Batch' are the model quantities."""
     if not path.exists():
         sys.exit("ERROR: test case file not found: " + str(path))
 
-
     with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.reader(f))
-
 
     header = [h.strip() for h in rows[0]]
     needed = ["ID", "Strategy", "Batch",
@@ -52,17 +46,15 @@ def load_cases(path):
     if missing:
         sys.exit("ERROR: CSV is missing column(s): " + ", ".join(missing))
 
-
     col = {name: header.index(name) for name in needed}
     first_qty = col["Batch"] - NUM_MODELS
     if first_qty < 0:
         sys.exit("ERROR: expected " + str(NUM_MODELS) + " quantity columns before 'Batch'")
 
-
     cases = []
     for r in rows[1:]:
         if not any(cell.strip() for cell in r):
-            continue                                   # skip blank lines
+            continue  # skip blank lines
         case_id = r[col["ID"]].strip()
         cases.append({
             "number": case_id.upper().replace("TC", ""),
@@ -77,7 +69,6 @@ def load_cases(path):
         })
     return cases
 
-
 # helpers
 def to_decimal(text):
     """'RM1,234.50' -> Decimal('1234.50'); returns None if it is not a number."""
@@ -85,7 +76,6 @@ def to_decimal(text):
         return Decimal(text.replace("RM", "").replace(",", "").strip())
     except InvalidOperation:
         return None
-
 
 def make_driver():
     opts = Options()
@@ -95,7 +85,6 @@ def make_driver():
         opts.add_argument("--no-sandbox")
         opts.add_argument("--disable-dev-shm-usage")
     return webdriver.Chrome(options=opts)
-
 
 def save_cart_shot(driver, case):
     """Save a full-page screenshot (header to footer) of the cart page."""
@@ -114,11 +103,9 @@ def save_cart_shot(driver, case):
     except (WebDriverException, KeyError):
         driver.save_screenshot(str(path))  # fallback: visible area only
 
-
 # (c) to (d) run one case
 def run_case(driver, case):
     wait = WebDriverWait(driver, 10)
-
 
     # Start every case with a fresh session so the cart is empty
     driver.get(BASE_URL)
@@ -126,12 +113,10 @@ def run_case(driver, case):
     driver.get(BASE_URL)  # (c) open the web app
     wait.until(EC.element_to_be_clickable((By.ID, "calc-btn")))
 
-
     for n, qty in enumerate(case["qty"], start=1):  # (d) feed the test case
         field = driver.find_element(By.ID, "qty-" + str(n))
         field.clear()
         field.send_keys(qty)
-
 
     def set_batch(d):
         toggle = d.find_element(By.ID, "batch-toggle")
@@ -141,12 +126,9 @@ def run_case(driver, case):
 
     wait.until(set_batch)
 
-
     driver.find_element(By.ID, "calc-btn").click()  # click Calculate Usage
 
-
-    # Wait for either the cart page or an error message, tolerating the
-    # page change that makes old element references stale.
+    # Wait for either the cart page or an error message, tolerating the page change that makes old element references stale.
     def cart_or_error(d):
         try:
             if "cart.php" in d.current_url:
@@ -157,13 +139,11 @@ def run_case(driver, case):
 
     wait.until(cart_or_error)
 
-
     if "cart.php" not in driver.current_url:
         error_text = driver.find_element(By.ID, "error-msg").text.strip()
         return {"note": "validation error: " + error_text}
     if driver.find_elements(By.ID, "empty-msg"):
         return {"note": "cart is empty"}
-
 
     actual = {
         "subtotal": driver.find_element(By.ID, "subtotal").text,
@@ -173,7 +153,6 @@ def run_case(driver, case):
     save_cart_shot(driver, case)  # evidence: final bill
     actual["screenshot"] = True
     return actual
-
 
 # (e) compare
 def judge(expected, actual):
@@ -187,14 +166,12 @@ def judge(expected, actual):
                         ", got " + actual[key].replace("RM", ""))
     return len(wrong) == 0, "; ".join(wrong)
 
-
 # (f) print the result
 def show(case, passed, actual, reason, seconds):
     if "total" in actual:
         actual_total = "RM" + actual["total"].replace("RM", "")
     else:
         actual_total = "N/A"
-
 
     print(LINE)
     print("Test Case " + case["number"] + ": " + case["strategy"])
@@ -217,7 +194,6 @@ def show(case, passed, actual, reason, seconds):
         print("# Cart screenshot saved: not available (cart page was not reached)")
     print(LINE)
     print("")
-
 
 # (g) generate HTML report
 def write_report(results, report_dir):
@@ -249,42 +225,44 @@ def write_report(results, report_dir):
 
     html = f"""<!DOCTYPE html>
 <html>
-<head>
-<meta charset="utf-8">
-<title>Selenium Test Report</title>
-<style>
-body {{ font-family: Arial, sans-serif; margin: 40px; }}
-h1 {{ color: #333; }}
-.summary {{ background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }}
-table {{ border-collapse: collapse; width: 100%; }}
-th, td {{ border: 1px solid #ccc; padding: 8px; text-align: left; }}
-th {{ background: #f5f5f5; }}
-.passed {{ color: #2e7d32; font-weight: bold; }}
-.failed {{ color: #c62828; font-weight: bold; }}
-</style>
-</head>
-<body>
-<h1>Selenium Test Report - LLM AI Gateway Dashboard</h1>
-<div class="summary">
-<p><b>Total Tests:</b> {len(results)} | <b>Passed:</b> {passed_count} | <b>Failed:</b> {failed_count} | <b>Total Execution Time:</b> {total_time:.3f} seconds</p>
-</div>
-<table>
-<tr>
-<th>Test Case</th>
-<th>Strategy</th>
-<th>Batch API</th>
-<th>Actual Total</th>
-<th>Status</th>
-<th>Duration (s)</th>
-<th>Failure Reason</th>
-</tr>
-{rows}
-</table>
-</body>
+    <head>
+        <meta charset="utf-8">
+        <title>Selenium Test Report</title>
+
+        <style>
+            body {{ font-family: Arial, sans-serif; margin: 40px; }}
+            h1 {{ color: #333; }}
+            .summary {{ background: #f5f5f5; padding: 15px; border-radius: 5px; margin-bottom: 20px; }}
+            table {{ border-collapse: collapse; width: 100%; }}
+            th, td {{ border: 1px solid #ccc; padding: 8px; text-align: left; }}
+            th {{ background: #f5f5f5; }}
+            .passed {{ color: #2e7d32; font-weight: bold; }}
+            .failed {{ color: #c62828; font-weight: bold; }}
+        </style>
+    </head>
+
+    <body>
+        <h1>Selenium Test Report - LLM AI Gateway Dashboard</h1>
+        <div class="summary">
+            <p><b>Total Tests:</b> {len(results)} | <b>Passed:</b> {passed_count} | <b>Failed:</b> {failed_count} | <b>Total Execution Time:</b> {total_time:.3f} seconds</p>
+        </div>
+
+        <table>
+            <tr>
+                <th>Test Case</th>
+                <th>Strategy</th>
+                <th>Batch API</th>
+                <th>Actual Total</th>
+                <th>Status</th>
+                <th>Duration (s)</th>
+                <th>Failure Reason</th>
+            </tr>
+            {rows}
+        </table>
+    </body>
 </html>"""
     report_path.write_text(html, encoding="utf-8")
     print(f"Report written to: {report_path}")
-
 
 # main
 def main():
@@ -293,16 +271,13 @@ def main():
     except (AttributeError, ValueError):
         pass
 
-
     cases = load_cases(CSV_FILE)
     SHOT_DIR.mkdir(exist_ok=True)
-
 
     try:
         driver = make_driver()  # (b) launch browser
     except WebDriverException as err:
         sys.exit("ERROR: could not start Chrome: " + str(err.msg))
-
 
     passed_count = 0
     started = time.time()
@@ -329,7 +304,6 @@ def main():
                     break
             seconds = time.time() - t0
 
-
             show(case, passed, actual, reason, seconds)
             results.append({
                 "number": case["number"],
@@ -347,7 +321,6 @@ def main():
     finally:
         driver.quit()
 
-
     if REPORT_DIR:
         write_report(results, REPORT_DIR)
 
@@ -356,7 +329,6 @@ def main():
           str(failed_count) + " failed (%.3f seconds in total)" % (time.time() - started))
     if failed_count > 0:
         sys.exit(1)
-
 
 if __name__ == "__main__":
     main()

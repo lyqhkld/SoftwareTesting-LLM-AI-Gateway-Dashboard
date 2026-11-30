@@ -31,8 +31,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # 4. Confirm the browser, WebDriver and PHP are available on the runner.
-      #    The Ubuntu image already includes Chrome, ChromeDriver and PHP.
+      # 4. Confirm the browser, WebDriver and PHP are available on the runner. The Ubuntu image already includes Chrome, ChromeDriver and PHP.
       - name: Verify browser, WebDriver and PHP
         run: |
           google-chrome --version
@@ -40,8 +39,7 @@ jobs:
           php --version
           php -r 'exit(extension_loaded("ctype") && extension_loaded("session") ? 0 : 1);'
 
-      # 5. Start PHP's built-in web server in the background (no XAMPP in CI),
-      #    then wait until model.php responds before running any tests.
+      # 5. Start PHP's built-in web server in the background (no XAMPP in CI), then wait until model.php responds before running any tests.
       - name: Start PHP web server
         run: |
           nohup php -S 127.0.0.1:8000 -t . > php-server.log 2>&1 &
@@ -56,8 +54,7 @@ jobs:
           cat php-server.log
           exit 1
 
-      # 6. Run the test script. It reads tests/test_cases.csv, drives headless Chrome,
-      #    and exits with an error code if any test case fails.
+      # 6. Run the test script. It reads tests/test_cases.csv, drives headless Chrome, and exits with an error code if any test case fails.
       - name: Run Selenium tests
         env:
           BASE_URL: http://127.0.0.1:8000/model.php
@@ -66,8 +63,7 @@ jobs:
           REPORT_DIR: reports
         run: python tests/test_cases_result.py
 
-      # 7. Upload the generated HTML test report as a workflow artifact,
-      #    even if some test cases fail.
+      # 7. Upload the generated HTML test report as a workflow artifact, even if some test cases fail.
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
